@@ -20,10 +20,52 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
  *     C starts out holding garbage, so every element of C must be written.
  */
 char mul_submit_desc[] = "Multiply submission";
+#define LOAD_A(kk)                                  \
+    a0 = A[i][(kk)];     a1 = A[i][(kk) + 1];       \
+    a2 = A[i][(kk) + 2]; a3 = A[i][(kk) + 3];
+
+#define DOT(kk, c)                                              \
+    (a0 * B[(kk)][j + (c)]     + a1 * B[(kk) + 1][j + (c)] +    \
+     a2 * B[(kk) + 2][j + (c)] + a3 * B[(kk) + 3][j + (c)])
+
+#define CALC(kk)                                    \
+    t0 = DOT(kk, 0); t1 = DOT(kk, 1);               \
+    t2 = DOT(kk, 2); t3 = DOT(kk, 3);               \
+    t4 = DOT(kk, 4); t5 = DOT(kk, 5);               \
+    t6 = DOT(kk, 6); t7 = DOT(kk, 7);
+
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
-}
+    int i, j, k;
+    int a0, a1, a2, a3;
+    int t0, t1, t2, t3, t4, t5, t6, t7;
 
+    /* 第一轮：只用 B 的第 0~3 行，对 C 直接赋值（C 初值是随机的） */
+    for (i = 0; i < N; i++) {
+        LOAD_A(0)
+        for (j = 0; j < N; j += 8) {
+            CALC(0)
+            C[i][j]     = t0; C[i][j + 1] = t1;
+            C[i][j + 2] = t2; C[i][j + 3] = t3;
+            C[i][j + 4] = t4; C[i][j + 5] = t5;
+            C[i][j + 6] = t6; C[i][j + 7] = t7;
+        }
+    }
+
+    /* 之后每轮用 B 的 4 行，对 C 累加 */
+    for (k = 4; k < M; k += 4) {
+        for (i = 0; i < N; i++) {
+            LOAD_A(k)
+            for (j = 0; j < N; j += 8) {
+                CALC(k)
+                C[i][j]     += t0; C[i][j + 1] += t1;
+                C[i][j + 2] += t2; C[i][j + 3] += t3;
+                C[i][j + 4] += t4; C[i][j + 5] += t5;
+                C[i][j + 6] += t6; C[i][j + 7] += t7;
+            }
+        }
+    }
+}
 /*
  * mul - A simple baseline multiply function, not optimized for the cache.
  */
