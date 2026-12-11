@@ -58,8 +58,65 @@ static void usage(const char *prog)
  */
 static void access_cache(uint64_t addr)
 {
-    (void)addr;
-    (void)tick;
+    uint64_t set_index = 0;
+    uint64_t tag = 0;
+    uint64_t set_mask = 0;
+    size_t base;
+    int hit_index = -1;
+    int empty_index = -1;
+    int victim_index = 0;
+    int i;
+
+    if (s > 0) {
+        set_mask = (UINT64_C(1) << s) - 1;
+        set_index = (addr >> b) & set_mask;
+    }
+
+    if (s + b < 64)
+        tag = addr >> (s + b);
+
+    base = (size_t)set_index * (size_t)E;
+    tick++;
+
+    for (i = 0; i < E; i++) {
+        if (cache[base + (size_t)i].valid &&
+            cache[base + (size_t)i].tag == tag) {
+            hit_index = i;
+            break;
+        }
+        if (!cache[base + (size_t)i].valid && empty_index == -1)
+            empty_index = i;
+    }
+
+    if (hit_index != -1) {
+        hits++;
+        cache[base + (size_t)hit_index].last_used = tick;
+        if (verbose)
+            printf(" hit");
+        return;
+    }
+
+    misses++;
+
+    if (empty_index != -1) {
+        victim_index = empty_index;
+    } else {
+        evictions++;
+        for (i = 1; i < E; i++) {
+            if (cache[base + (size_t)i].last_used <
+                cache[base + (size_t)victim_index].last_used)
+                victim_index = i;
+        }
+        if (verbose)
+            printf(" miss eviction");
+    }
+
+    if (empty_index != -1 && verbose)
+        printf(" miss");
+
+    cache[base + (size_t)victim_index].valid = 1;
+    cache[base + (size_t)victim_index].tag = tag;
+    cache[base + (size_t)victim_index].last_used = tick;
 }
 
 /* replay - run every data access in the trace through the cache */
